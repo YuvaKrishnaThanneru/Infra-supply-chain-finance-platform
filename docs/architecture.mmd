@@ -1,0 +1,24 @@
+flowchart LR
+  subgraph Sources
+    A[ERP extracts<br/>POs, receipts, invoices]
+    B[FX rates feed]
+    C[CapEx plan]
+  end
+  A --> L[S3 landing]
+  B --> L
+  C --> L
+  L --> BR[Bronze<br/>typed parquet + lineage<br/>idempotent by month]
+  BR --> ST[Silver staging<br/>dedupe, conform, FX to USD]
+  ST --> AU{Audit<br/>rules per partition}
+  AU -- pass --> SV[Silver published]
+  AU -- fail --> Q[Quarantine + alert]
+  SV --> G[Gold: 3-way match, GRNI accrual,<br/>CapEx vs plan, depreciation, delivery]
+  G --> RS[(Redshift)]
+  G --> CAT[Metric catalog]
+  CAT --> AG[AI agent tool]
+  G --> ML[Late-delivery model]
+  RS --> BI[Dashboards]
+  classDef aws fill:#d6e6fa,stroke:#257de0,color:#1f2937;
+  classDef bad fill:#fde2d3,stroke:#f47230,color:#1f2937;
+  class BR,ST,SV,G,RS aws;
+  class Q bad;

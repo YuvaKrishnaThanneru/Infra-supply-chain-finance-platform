@@ -1,0 +1,51 @@
+# Governed metric catalog: the only things an AI agent (or a dashboard) can ask the platform for.
+# Each metric names its gold table, its aggregate and the dimensions it can be cut by.
+metrics:
+  grni_accrual_usd:
+    description: Received-not-invoiced accrual at month end (value received at PO price minus value invoiced).
+    table: fct_grni_monthly
+    expr: sum(grni_usd)
+    time: month_end
+    dimensions: [region, supplier_id, category, aging_bucket]
+  capex_actual_usd:
+    description: Hardware received, valued at PO price in USD.
+    table: fct_capex_vs_plan
+    expr: sum(actual_spend_usd)
+    time: month
+    dimensions: [region, category]
+  capex_plan_usd:
+    description: Planned CapEx (planned units x planned unit price).
+    table: fct_capex_vs_plan
+    expr: sum(plan_spend_usd)
+    time: month
+    dimensions: [region, category]
+  capex_volume_variance_usd:
+    description: (actual units - planned units) x planned unit price.
+    table: fct_capex_vs_plan
+    expr: sum(volume_variance_usd)
+    time: month
+    dimensions: [region, category]
+  capex_price_variance_usd:
+    description: actual spend - actual units x planned unit price.
+    table: fct_capex_vs_plan
+    expr: sum(price_variance_usd)
+    time: month
+    dimensions: [region, category]
+  depreciation_usd:
+    description: Straight-line depreciation of hardware in service.
+    table: fct_depreciation_monthly
+    expr: sum(depreciation_usd)
+    time: month
+    dimensions: [region, category]
+  on_time_delivery_rate:
+    description: Share of PO lines first received within 3 days of the promised date.
+    table: fct_supplier_delivery
+    expr: avg(case when on_time then 1.0 else 0 end)
+    time: order_date
+    dimensions: [supplier_id, region, category]
+  po_lines_with_match_exceptions:
+    description: PO lines whose order, receipt and invoice disagree (price variance, over-receipt, billed before or beyond receipt).
+    table: fct_three_way_match
+    expr: "sum(case when match_status in ('Price variance', 'Over-received', 'Invoiced, not received', 'Billed more than received') then 1 else 0 end)"
+    time: order_date
+    dimensions: [supplier_id, region, category, match_status]

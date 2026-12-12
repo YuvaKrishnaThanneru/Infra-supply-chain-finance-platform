@@ -1,0 +1,42 @@
+{
+  "Comment": "Supply chain finance platform: bronze -> silver (write-audit-publish) -> gold -> Redshift. Deployment template; not deployed from this repo.",
+  "StartAt": "Bronze",
+  "States": {
+    "Bronze": {
+      "Type": "Task", "Resource": "arn:aws:states:::glue:startJobRun.sync",
+      "Parameters": {"JobName": "scf-bronze", "Arguments": {"--landing_prefix.$": "$.landing_prefix"}},
+      "Retry": [{"ErrorEquals": ["Glue.AWSGlueException", "States.TaskFailed"], "IntervalSeconds": 60, "MaxAttempts": 2, "BackoffRate": 2}],
+      "Next": "SilverWriteAndAudit"
+    },
+    "SilverWriteAndAudit": {
+      "Type": "Task", "Resource": "arn:aws:states:::glue:startJobRun.sync",
+      "Parameters": {"JobName": "scf-silver-wap"},
+      "ResultPath": "$.silver",
+      "Next": "AnyQuarantined"
+    },
+    "AnyQuarantined": {
+      "Type": "Task", "Resource": "arn:aws:states:::athena:startQueryExecution.sync",
+      "Parameters": {
+        "QueryString": "select count(*) as blocked from scf_audit.results where severity = 'blocking' and failed_rows > 0",
+        "WorkGroup": "scf"
+      },
+      "ResultPath": "$.audit",
+      "Next": "Gold"
+    },
+    "Gold": {
+      "Type": "Task", "Resource": "arn:aws:states:::glue:startJobRun.sync",
+      "Parameters": {"JobName": "scf-gold"},
+      "Next": "LoadRedshift"
+    },
+    "LoadRedshift": {
+      "Type": "Task", "Resource": "arn:aws:states:::aws-sdk:redshiftdata:executeStatement",
+      "Parameters": {"WorkgroupName": "scf-analytics", "Database": "scf", "Sql": "call scf.load_gold_from_s3();"},
+      "Next": "NotifyAuditResults"
+    },
+    "NotifyAuditResults": {
+      "Type": "Task", "Resource": "arn:aws:states:::sns:publish",
+      "Parameters": {"TopicArn": "arn:aws:sns:us-east-1:111122223333:scf-data-quality", "Message.$": "States.JsonToString($.silver)"},
+      "End": true
+    }
+  }
+}

@@ -1,0 +1,20 @@
+# AWS Glue Data Quality (DQDL) version of rules/silver_rules.yaml, for the Glue deployment. Not run locally.
+# purchase_orders
+Rules = [
+    IsComplete "po_id", IsComplete "po_line", IsComplete "supplier_id",
+    IsPrimaryKey "po_id" "po_line",
+    ColumnValues "qty" > 0, ColumnValues "unit_price" > 0,
+    IsComplete "unit_price_usd"
+]
+# receipts
+Rules = [
+    IsComplete "receipt_id", IsComplete "po_id", IsUnique "receipt_id",
+    ColumnValues "received_qty" > 0,
+    ReferentialIntegrity "po_id,po_line" "purchase_orders.{po_id,po_line}" = 1.0
+]
+# invoices
+Rules = [
+    IsComplete "invoice_id", IsComplete "po_id", IsPrimaryKey "invoice_id" "invoice_line",
+    ColumnValues "billed_unit_price" > 0, ColumnValues "billed_qty" > 0,
+    IsComplete "billed_amount_usd"
+]

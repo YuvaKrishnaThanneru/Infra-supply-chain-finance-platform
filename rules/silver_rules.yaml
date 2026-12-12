@@ -1,0 +1,19 @@
+# Audit rules applied to each staged silver partition before it is published (write-audit-publish).
+# blocking: a failure keeps the partition out of silver and sends it to quarantine. warn: published, but logged.
+# rules/silver_rules.dqdl has the same checks written in AWS Glue Data Quality (DQDL) syntax.
+purchase_orders:
+  - {name: keys_present, severity: blocking, sql: "po_id is null or po_line is null or supplier_id is null"}
+  - {name: unique_po_line, severity: blocking, kind: unique, keys: [po_id, po_line]}
+  - {name: positive_qty_price, severity: blocking, sql: "qty <= 0 or unit_price <= 0"}
+  - {name: usd_converted, severity: blocking, sql: "unit_price_usd is null"}
+receipts:
+  - {name: keys_present, severity: blocking, sql: "receipt_id is null or po_id is null"}
+  - {name: unique_receipt, severity: blocking, kind: unique, keys: [receipt_id]}
+  - {name: positive_qty, severity: blocking, sql: "received_qty <= 0"}
+  - {name: po_line_exists, severity: blocking, kind: orphan, parent: purchase_orders, keys: [po_id, po_line]}
+invoices:
+  - {name: keys_present, severity: blocking, sql: "invoice_id is null or po_id is null"}
+  - {name: unique_invoice_line, severity: blocking, kind: unique, keys: [invoice_id, invoice_line]}
+  - {name: positive_price, severity: blocking, sql: "billed_unit_price <= 0 or billed_qty <= 0"}
+  - {name: usd_converted, severity: blocking, sql: "billed_amount_usd is null"}
+  - {name: po_line_exists, severity: warn, kind: orphan, parent: purchase_orders, keys: [po_id, po_line]}

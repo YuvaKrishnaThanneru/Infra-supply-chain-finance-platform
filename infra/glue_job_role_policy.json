@@ -1,0 +1,18 @@
+{
+  "Version": "2012-10-17",
+  "Statement": [
+    {"Sid": "ReadLanding", "Effect": "Allow", "Action": ["s3:GetObject", "s3:ListBucket"],
+     "Resource": ["arn:aws:s3:::scf-landing-111122223333", "arn:aws:s3:::scf-landing-111122223333/*"]},
+    {"Sid": "WriteLakeLayers", "Effect": "Allow", "Action": ["s3:GetObject", "s3:PutObject", "s3:DeleteObject", "s3:ListBucket"],
+     "Resource": ["arn:aws:s3:::scf-lake-111122223333", "arn:aws:s3:::scf-lake-111122223333/bronze/*",
+                  "arn:aws:s3:::scf-lake-111122223333/_staging/*", "arn:aws:s3:::scf-lake-111122223333/silver/*",
+                  "arn:aws:s3:::scf-lake-111122223333/quarantine/*", "arn:aws:s3:::scf-lake-111122223333/gold/*",
+                  "arn:aws:s3:::scf-lake-111122223333/audit/*"]},
+    {"Sid": "Catalog", "Effect": "Allow", "Action": ["glue:GetDatabase", "glue:GetTable", "glue:CreateTable", "glue:UpdateTable", "glue:GetPartitions", "glue:BatchCreatePartition"],
+     "Resource": ["arn:aws:glue:us-east-1:111122223333:catalog", "arn:aws:glue:us-east-1:111122223333:database/scf_*", "arn:aws:glue:us-east-1:111122223333:table/scf_*/*"]},
+    {"Sid": "DataQuality", "Effect": "Allow", "Action": ["glue:GetDataQualityRuleset", "glue:PublishDataQuality", "glue:GetDataQualityResult"],
+     "Resource": "arn:aws:glue:us-east-1:111122223333:dataQualityRuleset/scf-*"},
+    {"Sid": "Logs", "Effect": "Allow", "Action": ["logs:CreateLogStream", "logs:PutLogEvents"],
+     "Resource": "arn:aws:logs:us-east-1:111122223333:log-group:/aws-glue/jobs/*"}
+  ]
+}
