@@ -47,6 +47,13 @@ def main(run_stats=None):
                          join {s('purchase_orders')} p using (po_id, po_line) where i.billed_unit_price > 0""").fetchall()[0][0]
     cap = c.execute(f"select category, sum(plan_spend_usd) plan, sum(volume_variance_usd) vol, sum(price_variance_usd) price, sum(actual_spend_usd) actual from {g('fct_capex_vs_plan')} group by 1 order by actual desc").df()
     tot = cap[["plan", "vol", "price", "actual"]].sum()
+    rate = c.execute(f"select * from {g('fct_capex_rate_quarterly')} order by quarter, category").df()
+    # Overall rate variance at actual mix: actual spend vs. the same units at each category's plan rate.
+    # (Averaging cost per unit across categories would mix $2.5K racks with $60K power units.)
+    rate["at_plan_rate"] = rate.actual_units * rate.plan_rate_usd
+    rq = rate.groupby("quarter").agg(a=("actual_spend_usd", "sum"), b=("at_plan_rate", "sum"), fx=("fx_effect_usd", "sum"))
+    rq["var"] = rq.a / rq.b - 1
+    last_q = rate[rate.quarter == rate.quarter.max()].set_index("category")
     dep = c.execute(f"select month, sum(depreciation_usd) d from {g('fct_depreciation_monthly')} group by 1 order by 1").df()
     deliv = c.execute(f"select supplier_id, avg(case when on_time then 1.0 else 0 end) r, count(*) n from {g('fct_supplier_delivery')} group by 1 having count(*) > 200 order by r").df()
     on_time = c.execute(f"select avg(case when on_time then 1.0 else 0 end) from {g('fct_supplier_delivery')}").fetchall()[0][0]
@@ -85,6 +92,21 @@ def main(run_stats=None):
     ax.xaxis.set_major_formatter(matplotlib.dates.DateFormatter("%b %y"))
     style(ax, "GRNI accrual by age at each month end")
     fig.tight_layout(); fig.savefig(IMG / "grni-aging.png", dpi=150); plt.close(fig)
+
+    fig, ax = plt.subplots(figsize=(7.6, 3.2))
+    ends = rate[rate.quarter == rate.quarter.max()].sort_values("rate_variance_pct")
+    for cat, d in rate.groupby("category"):
+        ax.plot(d.quarter, d.rate_variance_pct * 100, color="#cfd6de", linewidth=1.2)
+        if cat in (ends.category.iloc[0], ends.category.iloc[-1]):
+            ax.text(len(d) - 1 + 0.1, d.rate_variance_pct.iloc[-1] * 100, cat, fontsize=7.5, color=MUTED, va="center")
+    ax.plot(rq.index, rq["var"] * 100, color=BLUE, linewidth=2.4, marker="o", markersize=4)
+    ax.text(len(rq) - 1 + 0.1, rq["var"].iloc[-1] * 100, "All hardware", fontsize=8.5, color=BLUE, va="center", fontweight="bold")
+    ax.axhline(0, color=MUTED, linewidth=0.8)
+    ax.set_xticks(range(len(rq)), [q.replace("-", " ") + ("*" if q == rq.index[-1] else "") for q in rq.index])
+    ax.set_ylabel("Actual vs. plan rate (%)", color=MUTED, fontsize=9); ax.set_xlim(-0.3, len(rq) + 0.9)
+    style(ax, "Cost per unit has drifted above the plan rate every quarter")
+    fig.text(0.01, 0.01, "Grey lines: each hardware category. *Oct-Nov only", fontsize=7, color=MUTED)
+    fig.tight_layout(); fig.savefig(IMG / "capex-rate.png", dpi=150); plt.close(fig)
 
     exc = match[~match.match_status.isin(["Matched", "Open", "Received, not fully invoiced"])].sort_values("n")
     fig, ax = plt.subplots(figsize=(7.6, 2.8))
@@ -130,6 +152,13 @@ Plan {money(tot.plan)}, actual {money(tot.actual)}.
 | Category | Plan | Volume var. | Price var. | Actual |
 |---|---|---|---|---|
 """ + "\n".join(f"| {r.category} | {money(r.plan)} | {money(r.vol)} | {money(r.price)} | {money(r.actual)} |" for r in cap.itertuples()) + f"""
+
+### Rate planning: cost per unit vs. the plan rate
+The plan assumes unit costs fall about 1% a quarter. Actual cost per unit rose instead, so at actual mix the gap widened from {rq['var'].iloc[0]:+.1%} in {rq.index[0]} to {rq['var'].iloc[-1]:+.1%} in {rq.index[-1]} (Oct-Nov), and every category is now {last_q.rate_variance_pct.min():.0%} to {last_q.rate_variance_pct.max():.0%} above plan. Currency moves on EUR and JPY POs explain only {money(rq.fx.sum())} of it. The next plan's starting rates should be reset to actuals rather than rolled forward from this year's cost-down assumption.
+
+| Category | Plan rate | Actual rate, {rate.quarter.max()} | Variance |
+|---|---|---|---|
+""" + "\n".join(f"| {k} | ${r.plan_rate_usd:,.0f} | ${r.actual_rate_usd:,.0f} | {r.rate_variance_pct:+.1%} |" for k, r in last_q.sort_values('rate_variance_pct', ascending=False).iterrows()) + f"""
 
 Depreciation on hardware in service reached {money(dep.d.iloc[-1])} a month in {dep.month.iloc[-1]}.
 

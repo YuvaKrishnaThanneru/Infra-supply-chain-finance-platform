@@ -14,8 +14,9 @@ flowchart LR
   AU -- fail --> Q[Quarantine + alert]
   SV --> G[Gold: 3-way match, GRNI accrual,<br/>CapEx vs plan, depreciation, delivery]
   G --> RS[(Redshift)]
-  G --> CAT[Metric catalog]
-  CAT --> AG[AI agent tool]
+  G --> CAT[Metric catalog<br/>+ data dictionary]
+  CAT --> POL{Role policies<br/>metric, column, region}
+  POL --> AG[AI agent tool]
   G --> ML[Late-delivery model]
   RS --> BI[Dashboards]
   classDef aws fill:#d6e6fa,stroke:#257de0,color:#1f2937;

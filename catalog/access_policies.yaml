@@ -1,0 +1,16 @@
+# Who can see what. The agent tool enforces this before any SQL runs; in AWS the same rules would be
+# Lake Formation permissions (metric = table grant, denied dimensions = column exclusion, region = data cell filter).
+# A role is bound to the caller's session, never chosen by the model.
+roles:
+  supply_chain_finance:
+    description: Infra Supply Chain Finance analysts and controllers. Everything.
+    metrics: all
+  regional_operations_us_east_1:
+    description: Data-center operations for us-east-1. Delivery, match exceptions and GRNI for their own region; no supplier pricing.
+    metrics: [on_time_delivery_rate, po_lines_with_match_exceptions, grni_accrual_usd]
+    deny_dimensions: [supplier_id]
+    row_filter: {region: [us-east-1]}
+  capacity_planning:
+    description: Capacity planners. Plan vs. actual units and spend by region and category; supplier-level data is confidential.
+    metrics: [capex_plan_usd, capex_actual_usd, capex_volume_variance_usd, capex_actual_rate_usd]
+    deny_dimensions: [supplier_id]

@@ -1,4 +1,4 @@
-"""Run the platform locally end to end: bronze -> silver (write-audit-publish) -> gold."""
+"""Run the platform locally end to end: bronze -> silver (write-audit-publish) -> gold -> data dictionary."""
 import json
 import shutil
 import sys
@@ -14,10 +14,11 @@ def main():
     b = bronze.run(s)
     sv = silver.run(s)
     g = gold.run(s)
-    out = {"bronze_files": len(b), **sv, **g}
+    sys.path.insert(0, "scripts")
+    import data_dictionary
+    out = {"bronze_files": len(b), **sv, **g, "tables_documented": data_dictionary.build()}
     print(json.dumps(out, indent=2, default=str))
     if "--report" in sys.argv:
-        sys.path.insert(0, "scripts")
         import report
         report.main(out)
     return out

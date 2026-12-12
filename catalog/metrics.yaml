@@ -49,3 +49,15 @@ metrics:
     expr: "sum(case when match_status in ('Price variance', 'Over-received', 'Invoiced, not received', 'Billed more than received') then 1 else 0 end)"
     time: order_date
     dimensions: [supplier_id, region, category, match_status]
+  capex_actual_rate_usd:
+    description: Actual cost per hardware unit received (actual spend / actual units), the input to rate planning.
+    table: fct_capex_rate_quarterly
+    expr: sum(actual_spend_usd) / nullif(sum(actual_units), 0)
+    time: quarter
+    dimensions: [category]
+  capex_rate_variance_pct:
+    description: Actual spend vs. the same units at each category's plan rate, minus 1. Measured at actual mix, so combining categories doesn't blend cheap and expensive hardware.
+    table: fct_capex_rate_quarterly
+    expr: sum(actual_spend_usd) / nullif(sum(actual_units * plan_rate_usd), 0) - 1
+    time: quarter
+    dimensions: [category]

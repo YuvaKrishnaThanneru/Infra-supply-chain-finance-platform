@@ -43,6 +43,18 @@ Plan $6.67B, actual $6.83B.
 | Cooling | $377.9M | −$33.2M | $31.7M | $376.5M |
 | Racks | $314.5M | −$24.7M | $30.4M | $320.2M |
 
+### Rate planning: cost per unit vs. the plan rate
+The plan assumes unit costs fall about 1% a quarter. Actual cost per unit rose instead, so at actual mix the gap widened from +1.4% in 2025-Q1 to +18.7% in 2026-Q4 (Oct-Nov), and every category is now 15% to 20% above plan. Currency moves on EUR and JPY POs explain only −$17.1M of it. The next plan's starting rates should be reset to actuals rather than rolled forward from this year's cost-down assumption.
+
+| Category | Plan rate | Actual rate, 2026-Q4 | Variance |
+|---|---|---|---|
+| Networking | $23,386 | $28,114 | +20.2% |
+| Storage | $16,839 | $20,161 | +19.7% |
+| Power | $56,128 | $66,994 | +19.4% |
+| Servers | $11,226 | $13,247 | +18.0% |
+| Cooling | $42,099 | $49,075 | +16.6% |
+| Racks | $2,339 | $2,687 | +14.9% |
+
 Depreciation on hardware in service reached $84.8M a month in 2026-11.
 
 ## Supplier delivery

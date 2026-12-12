@@ -18,6 +18,11 @@ create table scf.fct_capex_vs_plan (
     actual_units int, actual_spend_usd decimal(18,2), volume_variance_usd decimal(18,2), price_variance_usd decimal(18,2)
 ) diststyle all compound sortkey (month, region);
 
+create table scf.fct_capex_rate_quarterly (
+    quarter char(7), category varchar(16), planned_units int, plan_rate_usd decimal(14,2), actual_units int, actual_rate_usd decimal(14,2),
+    rate_variance_pct decimal(8,4), actual_spend_usd decimal(18,2), plan_spend_usd decimal(18,2), fx_effect_usd decimal(18,2), non_usd_share decimal(6,4)
+) diststyle all sortkey (quarter);
+
 create table scf.fct_depreciation_monthly (
     month char(7), region varchar(20), category varchar(16), depreciation_usd decimal(18,2), assets_depreciating int
 ) diststyle all sortkey (month);
@@ -35,6 +40,8 @@ begin
     copy scf.fct_grni_monthly from 's3://scf-lake-111122223333/gold/fct_grni_monthly/' iam_role default format as parquet;
     truncate scf.fct_capex_vs_plan;
     copy scf.fct_capex_vs_plan from 's3://scf-lake-111122223333/gold/fct_capex_vs_plan/' iam_role default format as parquet;
+    truncate scf.fct_capex_rate_quarterly;
+    copy scf.fct_capex_rate_quarterly from 's3://scf-lake-111122223333/gold/fct_capex_rate_quarterly/' iam_role default format as parquet;
     truncate scf.fct_depreciation_monthly;
     copy scf.fct_depreciation_monthly from 's3://scf-lake-111122223333/gold/fct_depreciation_monthly/' iam_role default format as parquet;
     truncate scf.fct_supplier_delivery;

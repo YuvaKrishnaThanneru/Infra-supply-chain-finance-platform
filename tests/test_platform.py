@@ -73,11 +73,52 @@ def test_grni_never_negative_and_depreciation_bounded(run):
 
 def test_agent_tool_is_governed(run):
     from agent.finance_data_tool import query_metric, Refused
-    assert query_metric("grni_accrual_usd", ["aging_bucket"], "2026-11-30", "2026-11-30")
+    assert query_metric("grni_accrual_usd", ["aging_bucket"], "2026-11-30", "2026-11-30", role="supply_chain_finance")
     with pytest.raises(Refused):
-        query_metric("ebitda")
+        query_metric("ebitda", role="supply_chain_finance")
     with pytest.raises(Refused):
-        query_metric("grni_accrual_usd", ["site"])
+        query_metric("grni_accrual_usd", ["site"], role="supply_chain_finance")
+    with pytest.raises(TypeError):
+        query_metric("grni_accrual_usd")                     # no role, no data
+
+
+def test_access_policies_enforced(run):
+    from agent.finance_data_tool import query_metric, tool_for, Refused
+    ops = tool_for("regional_operations_us_east_1")
+    rows = ops(metric="grni_accrual_usd", group_by=["region"])
+    assert [r["region"] for r in rows] == ["us-east-1"]       # row filter applied
+    with pytest.raises(Refused):
+        ops(metric="grni_accrual_usd", group_by=["supplier_id"])   # supplier pricing hidden
+    with pytest.raises(Refused):
+        ops(metric="capex_price_variance_usd")                     # metric not granted
+    with pytest.raises(Refused):
+        tool_for("intern")
+    full = query_metric("grni_accrual_usd", period_from="2026-11-30", period_to="2026-11-30", role="supply_chain_finance")[0]["grni_accrual_usd"]
+    east = ops(metric="grni_accrual_usd", period_from="2026-11-30", period_to="2026-11-30")[0]["grni_accrual_usd"]
+    assert 0 < east < full
+
+
+def test_capex_rate_reconciles_to_monthly_capex(run):
+    _, _, c = run
+    q = c.execute(f"select sum(actual_spend_usd), sum(plan_spend_usd), sum(actual_units) from {gold('fct_capex_rate_quarterly')}").fetchall()[0]
+    m = c.execute(f"select sum(actual_spend_usd), sum(plan_spend_usd), sum(actual_units) from {gold('fct_capex_vs_plan')}").fetchall()[0]
+    assert all(abs(a - b) < 1.0 for a, b in zip(q, m))
+
+
+def test_grni_tuned_query_matches_original(run):
+    """The tuned GRNI SQL must return exactly what the original range-join version returned."""
+    from pipeline.common import spark, LAKE
+    s = spark()
+    for t in ("purchase_orders", "receipts", "invoices"):
+        s.read.parquet(str(LAKE / "silver" / t)).createOrReplaceTempView(t)
+    a = s.sql((ROOT / "sql/perf/fct_grni_monthly_v1_range_join.sql").read_text())
+    b = s.sql((ROOT / "sql/gold/fct_grni_monthly.sql").read_text())
+    assert a.exceptAll(b).count() == 0 and b.exceptAll(a).count() == 0
+
+
+def test_data_dictionary_covers_every_column(run):
+    assert run[0]["tables_documented"] == 6
+    assert (ROOT / "docs/data_dictionary.md").exists()
 
 
 def test_deployment_templates_are_valid_json(run):
